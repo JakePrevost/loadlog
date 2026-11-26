@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Load Log</title>
+<meta name="theme-color" content="#000000">
+<meta name="description" content="Record ammunition loads and chronograph results.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Load Log">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  :root {
+    --bg: #000;
+    --card: #1e1e20;
+    --card-2: #2a2a2d;
+    --line: #2c2c2f;
+    --text: #f5f5f7;
+    --muted: #9b9ba1;
+    --dim: #6c6c72;
+    --accent: #3b4a63;
+    --accent-hi: #8fb0e0;
+    --brass: #c9a45c;
+    --good: #6fcf97;
+    --danger: #ff6b5e;
+    --r-lg: 22px;
+    --r-md: 16px;
+    --nav-h: 78px;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-t: env(safe-area-inset-top, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font: 17px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100dvh;
+    overscroll-behavior-y: none;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  a { color: inherit; text-decoration: none; }
+  button { cursor: pointer; border: 0; background: none; padding: 0; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  #app {
+    max-width: 560px; margin: 0 auto;
+    padding: calc(var(--safe-t) + 18px) 20px calc(var(--nav-h) + var(--safe-b) + 24px);
+  }
+  #app.no-nav { padding-bottom: calc(var(--safe-b) + 32px); }
+
+  /* Header */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; margin-bottom: 18px; }
+  .top h1 { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
+  .top .sub { color: var(--muted); font-size: 15px; margin-top: 2px; }
+  .icon-btn {
+    width: 52px; height: 52px; border-radius: 16px; flex: none;
+    background: var(--accent); display: grid; place-items: center; color: #fff;
+  }
+  .icon-btn.ghost { background: var(--card); }
+  .icon-btn svg { width: 24px; height: 24px; }
+  .back { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-hi); font-size: 17px; padding: 8px 0; }
+  .back svg { width: 22px; height: 22px; }
+  .bar { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-bottom: 6px; }
+  .bar .link { color: var(--accent-hi); padding: 8px 0; }
+
+  /* Stats */
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .stat { background: var(--card); border-radius: var(--r-lg); padding: 18px 18px 16px; text-align: left; }
+  .stat .label { color: var(--muted); font-size: 15px; }
+  .stat .value { font-size: 40px; font-weight: 700; letter-spacing: -0.02em; margin-top: 6px; }
+
+  /* Search */
+  .search { position: relative; margin-bottom: 22px; }
+  .search svg { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; color: var(--muted); }
+  .search input {
+    width: 100%; height: 54px; border-radius: var(--r-md); border: 0; outline: none;
+    background: var(--card); padding: 0 16px 0 46px; font-size: 17px;
+  }
+  .search input::placeholder { color: var(--dim); }
+
+  h2.section { font-size: 21px; font-weight: 700; margin: 6px 0 6px; letter-spacing: -0.01em; }
+  .section-row { display: flex; justify-content: space-between; align-items: baseline; }
+  .section-row a { color: var(--accent-hi); text-decoration: none; font-size: 15px; }
+
+  /* Rows */
+  .list { margin: 0; padding: 0; list-style: none; }
+  .row {
+    display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
+    padding: 14px 0; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none;
+  }
+  .row:last-child { border-bottom: 0; }
+  .tile {
+    width: 56px; height: 56px; border-radius: 15px; background: var(--card); flex: none;
+    display: grid; place-items: center; color: var(--muted); font-size: 13px; font-weight: 600;
+  }
+  .tile svg { width: 24px; height: 24px; color: var(--text); }
+  .tile .n { color: var(--brass); font-size: 15px; }
+  .row .body { flex: 1; min-width: 0; }
+  .row .t { font-weight: 650; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .s { color: var(--muted); font-size: 15px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .s.ok { color: var(--good); }
+  .row .chev { color: var(--dim); width: 20px; height: 20px; flex: none; }
+
+  .empty { text-align: center; color: var(--muted); padding: 40px 16px; }
+  .empty b { display: block; color: var(--text); font-size: 18px; margin-bottom: 6px; }
+
+  /* Chips */
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin: 0 -20px 14px; padding-left: 20px; padding-right: 20px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; padding: 8px 14px; border-radius: 999px; background: var(--card); color: var(--muted); font-size: 15px; }
+  .chip.on { background: var(--text); color: #000; font-weight: 600; }
+
+  /* Cards */
+  .card { background: var(--card); border-radius: var(--r-lg); padding: 16px 18px; margin-bottom: 14px; }
+  .card h3 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+  .spec { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+  .spec .k { color: var(--muted); font-size: 13px; }
+  .spec .v { font-size: 18px; font-weight: 600; margin-top: 2px; word-break: break-word; }
+  .spec .full { grid-column: 1 / -1; }
+  .notes { white-space: pre-wrap; color: var(--text); font-size: 16px; }
+  .hero-t { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; margin: 4px 0 2px; }
+  .hero-s { color: var(--muted); margin-bottom: 18px; }
+  .badge { display: inline-block; font-size: 13px; color: var(--brass); background: rgba(201,164,92,.12); border-radius: 8px; padding: 3px 8px; margin-bottom: 6px; font-weight: 600; }
+
+  .mstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .mstat { background: var(--card-2); border-radius: 14px; padding: 10px 12px; }
+  .mstat .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  .mstat .v { font-size: 22px; font-weight: 700; margin-top: 2px; }
+  .mstat .u { font-size: 13px; color: var(--muted); font-weight: 500; margin-left: 2px; }
+
+  /* Buttons */
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+    height: 54px; border-radius: var(--r-md); background: var(--accent); color: #fff; font-weight: 600; font-size: 17px;
+  }
+  .btn.secondary { background: var(--card); color: var(--text); }
+  .btn.danger { background: transparent; color: var(--danger); }
+  .btn svg { width: 20px; height: 20px; }
+  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+  .stack > * + * { margin-top: 10px; }
+
+  /* Forms */
+  form .group { background: var(--card); border-radius: var(--r-lg); padding: 4px 16px; margin-bottom: 18px; }
+  .field { display: block; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .field:last-child { border-bottom: 0; }
+  .field span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .field span i { font-style: normal; color: var(--dim); }
+  .field input, .field textarea, .field select {
+    width: 100%; background: transparent; border: 0; outline: none; padding: 2px 0; font-size: 18px;
+  }
+  .field textarea { min-height: 72px; resize: vertical; }
+  .field input::placeholder, .field textarea::placeholder { color: var(--dim); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+  .two .field:nth-last-child(2) { border-bottom: 0; }
+  .suffix { display: flex; align-items: baseline; gap: 6px; }
+  .suffix em { font-style: normal; color: var(--muted); font-size: 15px; }
+  .form-title { font-size: 28px; font-weight: 700; margin: 4px 0 16px; letter-spacing: -0.02em; }
+  .hint { color: var(--dim); font-size: 13px; margin: -10px 4px 18px; }
+  .err { color: var(--danger); font-size: 14px; margin: -8px 4px 14px; }
+
+  /* Shot entry */
+  .shot-entry { display: flex; gap: 10px; padding: 12px 0; }
+  .shot-entry input { flex: 1; min-width: 0; height: 50px; border-radius: 14px; background: var(--card-2); border: 0; outline: none; padding: 0 14px; font-size: 20px; }
+  .shot-entry button { width: 64px; height: 50px; border-radius: 14px; background: var(--accent); color: #fff; font-weight: 600; }
+  .shots { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 14px; }
+  .shot { display: inline-flex; align-items: center; gap: 6px; background: var(--card-2); border-radius: 10px; padding: 6px 10px; font-size: 16px; }
+  .shot small { color: var(--dim); font-size: 12px; }
+  .shot svg { width: 14px; height: 14px; color: var(--muted); }
+  .live { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 12px 0 14px; border-top: 1px solid var(--line); }
+  .live div { text-align: center; }
+  .live .k { color: var(--muted); font-size: 12px; }
+  .live .v { font-weight: 700; font-size: 18px; }
+
+  /* Shot table */
+  .shot-table { width: 100%; border-collapse: collapse; font-size: 16px; }
+  .shot-table td { padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .shot-table tr:last-child td { border-bottom: 0; }
+  .shot-table td:first-child { color: var(--dim); width: 48px; }
+  .shot-table td:last-child { text-align: right; color: var(--muted); }
+  .plot { width: 100%; height: 120px; display: block; margin: 4px 0 6px; }
+
+  /* Segmented */
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--card-2); border-radius: 12px; padding: 3px; }
+  .seg button { padding: 8px 0; border-radius: 9px; color: var(--muted); font-size: 15px; }
+  .seg button.on { background: var(--text); color: #000; font-weight: 600; }
+  .set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .set-row:last-child { border-bottom: 0; }
+  .set-row .seg { width: 150px; }
+  .set-row button.link { color: var(--accent-hi); font-size: 17px; }
+  .set-row button.link.red { color: var(--danger); }
+  .small { color: var(--muted); font-size: 14px; }
+
+  /* Bottom nav */
+  nav.tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    background: rgba(10,10,12,.88); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid var(--line);
+    padding-bottom: var(--safe-b);
+  }
+  nav.tabs .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); height: var(--nav-h); }
+  nav.tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--dim); text-decoration: none; font-size: 13px; }
+  nav.tabs a svg { width: 26px; height: 26px; }
+  nav.tabs a.on { color: var(--text); }
+  nav.tabs.hidden { display: none; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(var(--nav-h) + var(--safe-b) + 16px); transform: translateX(-50%) translateY(20px);
+    background: var(--text); color: #000; padding: 10px 18px; border-radius: 999px; font-size: 15px; font-weight: 600;
+    opacity: 0; transition: .25s; pointer-events: none; z-index: 20; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .dlg-bg { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 30; display: flex; align-items: flex-end; justify-content: center; padding: 16px 16px calc(16px + var(--safe-b)); }
+  .dlg { width: 100%; max-width: 420px; background: var(--card); border-radius: 22px; padding: 20px; }
+  .dlg p { margin: 0 0 18px; font-size: 17px; }
+  .dlg .btn-row { margin: 0; }
+  .banner { background: #3a2a10; color: #f3d39a; border-radius: 14px; padding: 10px 14px; font-size: 14px; margin-bottom: 14px; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav class="tabs" id="tabs">
+  <div class="in">
+    <a href="#/" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
+    <a href="#/loads" data-tab="loads"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h4"/></svg>Loads</a>
+    <a href="#/sessions" data-tab="sessions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 14 3-3 3 3 4-5"/></svg>Sessions</a>
+    <a href="#/settings" data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
+  </div>
+</nav>
+<div class="toast" id="toast"></div>
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<script>
+'use strict';
+
+/* ---------- Icons ---------- */
+const I = {
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  chev: '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  clip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h4"/></svg>',
+  chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 14 3-3 3 3 4-5"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+};
+
+const COMMON_CALIBERS = ['.223 Rem','5.56 NATO','.22-250 Rem','.243 Win','6mm Creedmoor','6mm ARC','6.5 Creedmoor','6.5 PRC','6.5x55 Swede','.260 Rem','.270 Win','7mm-08 Rem','7mm Rem Mag','7mm PRC','.308 Win','.30-06 Sprg','.300 Win Mag','.300 PRC','.300 Blackout','.338 Lapua','9mm Luger','.38 Special','.357 Mag','.40 S&W','10mm Auto','.44 Mag','.45 ACP','.45-70 Gov'];
+
+/* ---------- Storage (IndexedDB) ---------- */
+const DB = {
+  db: null,
+  open() {
+    return new Promise((resolve, reject) => {
+      if (!('indexedDB' in window)) return reject(new Error('no idb'));
+      const req = indexedDB.open('loadlog', 1);
+      req.onupgradeneeded = () => {
+        const d = req.result;
+        for (const s of ['loads', 'sessions', 'meta']) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: 'id' });
+      };
+      req.onsuccess = () => { this.db = req.result; resolve(); };
+      req.onerror = () => reject(req.error);
+    });
+  },
+  tx(store, mode, fn) {
+    if (!this.db) return Promise.resolve(null);
+    return new Promise((resolve, reject) => {
+      const t = this.db.transaction(store, mode);
+      const r = fn(t.objectStore(store));
+      t.oncomplete = () => resolve(r && r.result);
+      t.onerror = () => reject(t.error);
+    });
+  },
+  all(store) { return this.tx(store, 'readonly', (s) => s.getAll()).then((r) => r || []); },
+  put(store, obj) { return this.tx(store, 'readwrite', (s) => s.put(obj)); },
+  del(store, id) { return this.tx(store, 'readwrite', (s) => s.delete(id)); },
+  clear(store) { return this.tx(store, 'readwrite', (s) => s.clear()); },
+};
+
+const S = { loads: [], sessions: [], settings: { id: 'settings', unit: 'fps', nextNum: 1 }, persistent: true };
+
+async function boot() {
+  try {
+    await DB.open();
+    const [loads, sessions, meta] = await Promise.all([DB.all('loads'), DB.all('sessions'), DB.all('meta')]);
+    S.loads = loads; S.sessions = sessions;
+    const st = meta.find((m) => m.id === 'settings');
+    if (st) Object.assign(S.settings, st);
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  } catch (e) {
+    S.persistent = false;
+  }
+    render();
+}
+
+const saveSettings = () => DB.put('meta', { ...S.settings });
+async function saveLoad(load) {
+  load.updated = Date.now();
+  const i = S.loads.findIndex((l) => l.id === load.id);
+  if (i >= 0) S.loads[i] = load; else S.loads.push(load);
+  await DB.put('loads', load);
+}
+async function saveSession(sess) {
+  sess.updated = Date.now();
+  const i = S.sessions.findIndex((s) => s.id === sess.id);
+  if (i >= 0) S.sessions[i] = sess; else S.sessions.push(sess);
+  await DB.put('sessions', sess);
+  const load = getLoad(sess.loadId);
+  if (load) await saveLoad(load); // bump "recent" ordering
+}
+async function deleteLoad(id) {
+  for (const s of sessionsFor(id)) await DB.del('sessions', s.id);
+  S.sessions = S.sessions.filter((s) => s.loadId !== id);
+  S.loads = S.loads.filter((l) => l.id !== id);
+  await DB.del('loads', id);
+}
+async function deleteSession(id) {
+  S.sessions = S.sessions.filter((s) => s.id !== id);
+  await DB.del('sessions', id);
+}
+
+/* ---------- Helpers ---------- */
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (sel, root = document) => root.querySelector(sel);
+const getLoad = (id) => S.loads.find((l) => l.id === id);
+const getSession = (id) => S.sessions.find((s) => s.id === id);
+const sessionsFor = (loadId) => S.sessions.filter((s) => s.loadId === loadId).sort(bySessionDate);
+const bySessionDate = (a, b) => (b.date || '').localeCompare(a.date || '') || (b.created || 0) - (a.created || 0);
+const pad3 = (n) => String(n).padStart(3, '0');
+const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const fmtDate = (s) => s ? new Date(s + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+const numOrNull = (v) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
+const trimNum = (n, d = 2) => n == null ? '' : String(+Number(n).toFixed(d));
+const gr = (n) => n == null ? '' : (Math.round(n * 100) % 10 ? Number(n).toFixed(2) : Number(n).toFixed(1));
+
+// Velocities are stored in fps; converted for display.
+const unit = () => S.settings.unit;
+const toDisp = (fps) => unit() === 'mps' ? fps * 0.3048 : fps;
+const fromDisp = (v) => unit() === 'mps' ? v / 0.3048 : v;
+const uLabel = () => unit() === 'mps' ? 'm/s' : 'fps';
+const fv = (fps, d) => fps == null ? '–' : toDisp(fps).toLocaleString(undefined, { maximumFractionDigits: d ?? (unit() === 'mps' ? 1 : 0), minimumFractionDigits: d ?? (unit() === 'mps' ? 1 : 0) });
+
+function stats(vals) {
+  const v = (vals || []).filter(Number.isFinite);
+  const n = v.length;
+  if (!n) return { n: 0 };
+  const avg = v.reduce((a, b) => a + b, 0) / n;
+  const min = Math.min(...v), max = Math.max(...v);
+  const sd = n > 1 ? Math.sqrt(v.reduce((a, b) => a + (b - avg) ** 2, 0) / (n - 1)) : null;
+  return { n, avg, min, max, es: max - min, sd };
+}
+
+const loadTitle = (l) => [l.caliber, l.weight != null ? `${trimNum(l.weight, 1)}gr ${l.bullet || ''}`.trim() : l.bullet].filter(Boolean).join(' · ');
+const loadSub = (l) => [l.charge != null ? `${gr(l.charge)}gr` : '', l.powder].filter(Boolean).join(' ');
+
+function loadStatus(l) {
+  const ss = sessionsFor(l.id);
+  if (!ss.length) return { text: 'Awaiting test results', ok: false };
+  const st = stats(ss[0].velocities);
+  const parts = [`${ss.length} session${ss.length > 1 ? 's' : ''}`];
+  if (st.n) parts.push(`avg ${fv(st.avg)} ${uLabel()}`);
+  if (st.sd != null) parts.push(`SD ${fv(st.sd, 1)}`);
+  return { text: parts.join(' · '), ok: true };
+}
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 1800);
+}
+let cur = location.hash || '#/';
+function go(hash, replace) {
+  cur = hash;
+  try { history[replace ? 'replaceState' : 'pushState'](null, '', hash); } catch {}
+  render();
+}
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href^="#"]');
+  if (!a) return;
+  e.preventDefault();
+  go(a.getAttribute('href'));
+});
+window.addEventListener('popstate', () => { cur = location.hash || '#/'; render(); });
+
+function ask(msg, okText = 'Delete', danger = true) {
+  return new Promise((resolve) => {
+    const bg = document.createElement('div');
+    bg.className = 'dlg-bg';
+    bg.innerHTML = `<div class="dlg" role="alertdialog"><p>${esc(msg)}</p><div class="btn-row">
+      <button class="btn secondary" data-a="0">Cancel</button>
+      <button class="btn" data-a="1" style="${danger ? 'background:var(--danger)' : ''}">${esc(okText)}</button></div></div>`;
+    const done = (v) => { bg.remove(); resolve(v); };
+    bg.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) done(b.dataset.a === '1'); else if (e.target === bg) done(false); });
+    document.body.appendChild(bg);
+  });
+}
+
+function loadRow(l) {
+  const st = loadStatus(l);
+  return `<a class="row" href="#/load/${l.id}">
+    <div class="tile"><span class="n num">#${pad3(l.num)}</span></div>
+    <div class="body">
+      <div class="t">${esc(l.label || loadTitle(l))}</div>
+      <div class="s">${esc(l.label ? loadTitle(l) + ' — ' + loadSub(l) : loadSub(l))}</div>
+      <div class="s ${st.ok ? 'ok' : ''}">${esc(st.text)}</div>
+    </div>${I.chev}</a>`;
+}
+
+function sessionRow(s, showLoad) {
+  const l = getLoad(s.loadId);
+  const st = stats(s.velocities);
+  const nums = [`${st.n} shot${st.n === 1 ? '' : 's'}`, st.n ? `avg ${fv(st.avg)}` : '', st.sd != null ? `SD ${fv(st.sd, 1)}` : '', st.n > 1 ? `ES ${fv(st.es)}` : ''].filter(Boolean).join(' · ');
+  let t, sub;
+  if (showLoad && l) { t = l.label || loadTitle(l); sub = [fmtDate(s.date), loadSub(l), s.firearm].filter(Boolean).join(' · '); }
+  else { t = fmtDate(s.date) || 'Session'; sub = s.firearm || ''; }
+  return `<a class="row" href="#/session/${s.id}">
+    <div class="tile">${I.chart}</div>
+    <div class="body">
+      <div class="t">${esc(t)}</div>
+      ${sub ? `<div class="s">${esc(sub)}</div>` : ''}
+      <div class="s ok">${esc(nums)}</div>
+    </div>${I.chev}</a>`;
+}
+
+function matches(l, q) {
+  if (!q) return true;
+  const hay = [l.label, l.caliber, l.bullet, l.powder, l.primer, l.brass, l.notes, '#' + pad3(l.num), trimNum(l.weight), trimNum(l.charge)].join(' ').toLowerCase();
+  return q.toLowerCase().split(/\s+/).every((w) => hay.includes(w));
+}
+
+const recentLoads = () => [...S.loads].sort((a, b) => (b.updated || 0) - (a.updated || 0));
+
+/* ---------- Views ---------- */
+function viewHome() {
+  const shots = S.sessions.reduce((a, s) => a + (s.velocities || []).length, 0);
+  return `
+    ${S.persistent ? '' : '<div class="banner">Storage is unavailable in this browser mode, so data will be lost when you close the app.</div>'}
+    <div class="top"><h1>Load Log</h1><a class="icon-btn" href="#/load/new" aria-label="New load">${I.plus}</a></div>
+    <div class="stats">
+      <a class="stat" href="#/loads" style="color:inherit;text-decoration:none"><div class="label">Saved loads</div><div class="value num">${S.loads.length}</div></a>
+      <a class="stat" href="#/sessions" style="color:inherit;text-decoration:none"><div class="label">Chrono sessions</div><div class="value num">${S.sessions.length}</div></a>
+    </div>
+    <label class="search">${I.search}<input id="q" type="search" placeholder="Search loads" autocomplete="off" enterkeyhint="search"></label>
+    <div class="section-row"><h2 class="section" id="listTitle">Recent loads</h2>${S.loads.length > 5 ? '<a href="#/loads" id="seeAll">See all</a>' : ''}</div>
+    <div class="list" id="results"></div>
+    ${shots ? `<p class="small" style="text-align:center;margin-top:24px">${shots.toLocaleString()} shots recorded</p>` : ''}`;
+}
+function bindHome() {
+  const q = $('#q'), res = $('#results'), title = $('#listTitle'), all = $('#seeAll');
+  const draw = () => {
+    const term = q.value.trim();
+    if (!S.loads.length) {
+      res.innerHTML = `<div class="empty"><b>No loads yet</b>Tap + to record your first load.</div>`; return;
+    }
+    const list = term ? recentLoads().filter((l) => matches(l, term)) : recentLoads().slice(0, 5);
+    title.textContent = term ? `Results (${list.length})` : 'Recent loads';
+    if (all) all.style.display = term ? 'none' : '';
+    res.innerHTML = list.length ? list.map(loadRow).join('') : `<div class="empty">No loads match “${esc(term)}”.</div>`;
+  };
+  q.addEventListener('input', draw);
+  draw();
+}
+
+let loadsFilter = 'All';
+function viewLoads() {
+  const cals = [...new Set(S.loads.map((l) => l.caliber).filter(Boolean))].sort();
+  if (loadsFilter !== 'All' && !cals.includes(loadsFilter)) loadsFilter = 'All';
+  return `
+    <div class="top"><h1>Loads</h1><a class="icon-btn" href="#/load/new" aria-label="New load">${I.plus}</a></div>
+    <label class="search">${I.search}<input id="q" type="search" placeholder="Search caliber, bullet, powder…" autocomplete="off"></label>
+    ${cals.length > 1 ? `<div class="chips">${['All', ...cals].map((c) => `<button class="chip ${c === loadsFilter ? 'on' : ''}" data-cal="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}
+    <div class="list" id="results"></div>`;
+}
+function bindLoads() {
+  const q = $('#q'), res = $('#results');
+  const draw = () => {
+    if (!S.loads.length) { res.innerHTML = `<div class="empty"><b>No loads yet</b>Tap + to add one.</div>`; return; }
+    const list = [...S.loads]
+      .filter((l) => loadsFilter === 'All' || l.caliber === loadsFilter)
+      .filter((l) => matches(l, q.value.trim()))
+      .sort((a, b) => b.num - a.num);
+    res.innerHTML = list.length ? list.map(loadRow).join('') : `<div class="empty">No matching loads.</div>`;
+  };
+  document.querySelectorAll('[data-cal]').forEach((b) => b.addEventListener('click', () => {
+    loadsFilter = b.dataset.cal;
+    document.querySelectorAll('[data-cal]').forEach((x) => x.classList.toggle('on', x === b));
+    draw();
+  }));
+  q.addEventListener('input', draw);
+  draw();
+}
+
+function viewSessions() {
+  const list = [...S.sessions].sort(bySessionDate);
+  return `
+    <div class="top"><div><h1>Sessions</h1><div class="sub">Chronograph results across all loads</div></div></div>
+    <div class="list">${list.length ? list.map((s) => sessionRow(s, true)).join('') : `<div class="empty"><b>No sessions yet</b>Open a load and tap “Add chrono session”.</div>`}</div>`;
+}
+
+function viewLoad(id) {
+  const l = getLoad(id);
+  if (!l) return notFound();
+  const ss = sessionsFor(id);
+  const allShots = ss.flatMap((s) => s.velocities || []);
+  const agg = stats(allShots);
+  const sds = ss.map((s) => stats(s.velocities).sd).filter((v) => v != null);
+  const best = sds.length ? Math.min(...sds) : null;
+  const spec = [
+    ['Caliber', l.caliber], ['Projectile', l.bullet], ['Bullet weight', l.weight != null ? trimNum(l.weight, 1) + ' gr' : ''],
+    ['Powder', l.powder], ['Charge', l.charge != null ? gr(l.charge) + ' gr' : ''], ['Primer', l.primer],
+    ['Case / brass', l.brass], ['COAL', l.coal != null ? Number(l.coal).toFixed(3) + ' in' : ''], ['CBTO', l.cbto != null ? Number(l.cbto).toFixed(3) + ' in' : ''],
+  ].filter(([, v]) => v);
+  return `
+    <div class="bar"><a class="back" href="#/loads">${I.back}Loads</a><a class="link" href="#/load/${id}/edit">Edit</a></div>
+    <div class="badge num">Load #${pad3(l.num)}</div>
+    <div class="hero-t">${esc(l.label || loadTitle(l))}</div>
+    <div class="hero-s">${esc(l.label ? loadTitle(l) + ' — ' + loadSub(l) : loadSub(l))}</div>
+    <div class="card"><h3>Recipe</h3><div class="spec">${spec.map(([k, v]) => `<div><div class="k">${k}</div><div class="v">${esc(v)}</div></div>`).join('')}</div></div>
+    ${l.notes ? `<div class="card"><h3>Notes</h3><div class="notes">${esc(l.notes)}</div></div>` : ''}
+    ${agg.n ? `<div class="card"><h3>All sessions combined</h3><div class="mstats">
+        <div class="mstat"><div class="k">Avg</div><div class="v num">${fv(agg.avg)}<span class="u">${uLabel()}</span></div></div>
+        <div class="mstat"><div class="k">Best SD</div><div class="v num">${best != null ? fv(best, 1) : '–'}</div></div>
+        <div class="mstat"><div class="k">Shots</div><div class="v num">${agg.n}</div></div>
+      </div></div>` : ''}
+    <div class="section-row" style="margin-top:8px"><h2 class="section">Chrono sessions</h2></div>
+    <div class="list">${ss.length ? ss.map((s) => sessionRow(s, false)).join('') : `<div class="empty" style="padding:20px">No chronograph data yet.</div>`}</div>
+    <div class="stack" style="margin-top:14px">
+      <a class="btn" href="#/load/${id}/session/new" style="text-decoration:none">${I.plus}Add chrono session</a>
+      <div class="btn-row" style="margin-bottom:0">
+        <a class="btn secondary" href="#/load/${id}/dup" style="text-decoration:none">Duplicate</a>
+        <button class="btn secondary" id="del" style="color:var(--danger)">Delete</button>
+      </div>
+      <p class="small" style="text-align:center">Duplicate copies this recipe so you can tweak one value, e.g. the next step in a charge ladder.</p>
+    </div>`;
+}
+function bindLoad(id) {
+  $('#del')?.addEventListener('click', async () => {
+    const n = sessionsFor(id).length;
+    if (!await ask(`Delete this load${n ? ` and its ${n} chrono session${n > 1 ? 's' : ''}` : ''}? This can't be undone.`)) return;
+    await deleteLoad(id); toast('Load deleted'); go('#/loads');
+  });
+}
+
+function viewLoadForm(id, mode) {
+  const src = id ? getLoad(id) : null;
+  if (id && !src) return notFound();
+  const l = src ? { ...src } : {};
+  if (mode === 'dup') { l.label = l.label ? l.label + ' (copy)' : ''; }
+  const title = mode === 'edit' ? 'Edit load' : mode === 'dup' ? 'Duplicate load' : 'New load';
+  const cals = [...new Set([...S.loads.map((x) => x.caliber).filter(Boolean), ...COMMON_CALIBERS])];
+  const uniq = (k) => [...new Set(S.loads.map((x) => x[k]).filter(Boolean))];
+  const dl = (idn, arr) => `<datalist id="${idn}">${arr.map((v) => `<option value="${esc(v)}">`).join('')}</datalist>`;
+  const v = (k, d) => l[k] == null ? '' : esc(d != null ? trimNum(l[k], d) : l[k]);
+  const back = mode === 'new' ? '#/' : `#/load/${id}`;
+  return `
+    <div class="bar"><a class="back" href="${back}">${I.back}Cancel</a></div>
+    <div class="form-title">${title}</div>
+    <form id="f" novalidate autocomplete="off">
+      <div class="group">
+        <label class="field"><span>Caliber *</span><input name="caliber" list="dl-cal" value="${v('caliber')}" placeholder="6.5 Creedmoor" required></label>
+        <label class="field"><span>Projectile</span><input name="bullet" list="dl-bul" value="${v('bullet')}" placeholder="Hornady ELD-M"></label>
+        <label class="field"><span>Projectile weight *</span><div class="suffix"><input name="weight" inputmode="decimal" value="${v('weight', 1)}" placeholder="140"><em>gr</em></div></label>
+      </div>
+      <div class="group">
+        <label class="field"><span>Powder *</span><input name="powder" list="dl-pow" value="${v('powder')}" placeholder="Hodgdon H4350"></label>
+        <label class="field"><span>Powder charge *</span><div class="suffix"><input name="charge" inputmode="decimal" value="${v('charge', 2)}" placeholder="41.5"><em>gr</em></div></label>
+      </div>
+      <div class="group">
+        <label class="field"><span>Primer <i>optional</i></span><input name="primer" list="dl-pri" value="${v('primer')}" placeholder="CCI BR-2"></label>
+        <label class="field"><span>Case / brass <i>optional</i></span><input name="brass" list="dl-bra" value="${v('brass')}" placeholder="Lapua, 2x fired"></label>
+        <div class="two">
+          <label class="field"><span>COAL <i>in</i></span><input name="coal" inputmode="decimal" value="${v('coal', 3)}" placeholder="2.800"></label>
+          <label class="field"><span>CBTO <i>in</i></span><input name="cbto" inputmode="decimal" value="${v('cbto', 3)}" placeholder="2.230"></label>
+        </div>
+      </div>
+      <div class="group">
+        <label class="field"><span>Label <i>optional nickname</i></span><input name="label" value="${v('label')}" placeholder="Ladder step 3"></label>
+        <label class="field"><span>Notes</span><textarea name="notes" placeholder="Seating depth, crimp, pressure signs…">${v('notes')}</textarea></label>
+      </div>
+      <div id="err"></div>
+      <button class="btn" type="submit">${mode === 'edit' ? 'Save changes' : 'Save load'}</button>
+    </form>
+    ${dl('dl-cal', cals)}${dl('dl-bul', uniq('bullet'))}${dl('dl-pow', uniq('powder'))}${dl('dl-pri', uniq('primer'))}${dl('dl-bra', uniq('brass'))}`;
+}
+function bindLoadForm(id, mode) {
+  const f = $('#f'); if (!f) return;
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(f));
+    const out = {
+      caliber: d.caliber.trim(), bullet: d.bullet.trim(), weight: numOrNull(d.weight),
+      powder: d.powder.trim(), charge: numOrNull(d.charge), primer: d.primer.trim(), brass: d.brass.trim(),
+      coal: numOrNull(d.coal), cbto: numOrNull(d.cbto), label: d.label.trim(), notes: d.notes.trim(),
+    };
+    const missing = [];
+    if (!out.caliber) missing.push('caliber');
+    if (out.weight == null) missing.push('projectile weight');
+    if (!out.powder) missing.push('powder');
+    if (out.charge == null) missing.push('powder charge');
+    if (missing.length) { $('#err').innerHTML = `<div class="err">Please enter ${missing.join(', ')}.</div>`; return; }
+    let load;
+    if (mode === 'edit') load = { ...getLoad(id), ...out };
+    else {
+      load = { id: uid(), num: S.settings.nextNum++, created: Date.now(), ...out };
+      await saveSettings();
+    }
+    await saveLoad(load);
+    toast(mode === 'edit' ? 'Changes saved' : 'Load saved');
+    go(`#/load/${load.id}`, true);
+  });
+}
+
+function viewSessionForm(loadId, sessId) {
+  const sess = sessId ? getSession(sessId) : null;
+  if (sessId && !sess) return notFound();
+  const lid = sess ? sess.loadId : loadId;
+  const l = getLoad(lid);
+  if (!l) return notFound();
+  const s = sess || { date: today(), velocities: [] };
+  const back = sess ? `#/session/${sess.id}` : `#/load/${lid}`;
+  const guns = [...new Set(S.sessions.map((x) => x.firearm).filter(Boolean))];
+  return `
+    <div class="bar"><a class="back" href="${back}">${I.back}Cancel</a></div>
+    <div class="form-title">${sess ? 'Edit session' : 'Chrono session'}</div>
+    <p class="small" style="margin:-8px 0 16px">${esc(l.label || loadTitle(l))} — ${esc(loadSub(l))}</p>
+    <form id="f" novalidate autocomplete="off">
+      <div class="group">
+        <span class="field" style="border:0;padding-bottom:0"><span>Velocities (${uLabel()}) — type each shot and tap Add, or paste a list</span></span>
+        <div class="shot-entry"><input id="shotIn" inputmode="decimal" placeholder="e.g. 2710" enterkeyhint="done"><button type="button" id="shotAdd">Add</button></div>
+        <div class="shots" id="shots"></div>
+        <div class="live" id="live"></div>
+      </div>
+      <div class="group">
+        <div class="two">
+          <label class="field"><span>Date</span><input name="date" type="date" value="${esc(s.date || '')}"></label>
+          <label class="field"><span>Temp <i>°F</i></span><input name="temp" inputmode="decimal" value="${s.temp != null ? esc(s.temp) : ''}" placeholder="65"></label>
+        </div>
+        <label class="field"><span>Firearm <i>optional</i></span><input name="firearm" list="dl-gun" value="${esc(s.firearm || '')}" placeholder="Tikka T3x 24&quot;"></label>
+        <div class="two">
+          <label class="field"><span>Chronograph <i>optional</i></span><input name="chrono" value="${esc(s.chrono || '')}" placeholder="Garmin Xero"></label>
+          <label class="field"><span>Group size <i>in</i></span><input name="group" inputmode="decimal" value="${s.group != null ? esc(s.group) : ''}" placeholder="0.65"></label>
+        </div>
+        <label class="field"><span>Notes</span><textarea name="notes" placeholder="Distance, wind, pressure signs…">${esc(s.notes || '')}</textarea></label>
+      </div>
+      <div id="err"></div>
+      <button class="btn" type="submit">${sess ? 'Save changes' : 'Save session'}</button>
+    </form>
+    <datalist id="dl-gun">${guns.map((g) => `<option value="${esc(g)}">`).join('')}</datalist>`;
+}
+function bindSessionForm(loadId, sessId) {
+  const f = $('#f'); if (!f) return;
+  const sess = sessId ? getSession(sessId) : null;
+  const shots = (sess ? sess.velocities : []).map((fps) => +toDisp(fps).toFixed(unit() === 'mps' ? 1 : 0)); // display units while editing
+  const input = $('#shotIn'), box = $('#shots'), live = $('#live');
+  const draw = () => {
+    box.innerHTML = shots.length
+      ? shots.map((v, i) => `<button type="button" class="shot num" data-i="${i}"><small>${i + 1}</small>${v}${I.x}</button>`).join('')
+      : '<span class="small">No shots yet.</span>';
+    const st = stats(shots);
+    const d = unit() === 'mps' ? 1 : 0;
+    const f2 = (n, dd = d) => n == null ? '–' : n.toFixed(dd);
+    live.innerHTML = `<div><div class="k">Shots</div><div class="v num">${st.n || 0}</div></div>
+      <div><div class="k">Avg</div><div class="v num">${f2(st.avg)}</div></div>
+      <div><div class="k">SD</div><div class="v num">${f2(st.sd, 1)}</div></div>
+      <div><div class="k">ES</div><div class="v num">${st.n > 1 ? f2(st.es) : '–'}</div></div>`;
+  };
+  const add = () => {
+    const vals = input.value.split(/[\s,;]+/).map((x) => parseFloat(x)).filter((n) => Number.isFinite(n) && n > 0);
+    if (!vals.length) { input.focus(); return; }
+    shots.push(...vals); input.value = ''; input.focus(); draw();
+  };
+  $('#shotAdd').addEventListener('click', add);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+  input.addEventListener('paste', () => setTimeout(() => { if (/[\s,;]/.test(input.value.trim())) add(); }, 0));
+  box.addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) { shots.splice(+b.dataset.i, 1); draw(); } });
+  draw();
+
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (input.value.trim()) add();
+    const d = Object.fromEntries(new FormData(f));
+    if (!shots.length && !await ask('No velocities entered. Save the session anyway?', 'Save', false)) return;
+    const data = {
+      date: d.date || today(), temp: numOrNull(d.temp), firearm: d.firearm.trim(), chrono: d.chrono.trim(),
+      group: numOrNull(d.group), notes: d.notes.trim(), velocities: shots.map((v) => +fromDisp(v).toFixed(2)),
+    };
+    const out = sess ? { ...sess, ...data } : { id: uid(), loadId, created: Date.now(), ...data };
+    await saveSession(out);
+    toast('Session saved');
+    go(`#/session/${out.id}`, true);
+  });
+}
+
+function plot(vals, st) {
+  if (vals.length < 2) return '';
+  const W = 320, H = 120, P = 14;
+  const lo = st.min, hi = st.max, span = hi - lo || 1;
+  const x = (i) => P + (i * (W - 2 * P)) / (vals.length - 1);
+  const y = (v) => H - P - ((v - lo) / span) * (H - 2 * P);
+  const ay = y(st.avg);
+  const pts = vals.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  return `<svg class="plot" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Velocity by shot">
+    <line x1="${P}" x2="${W - P}" y1="${ay}" y2="${ay}" stroke="#6c6c72" stroke-dasharray="4 4" stroke-width="1"/>
+    <polyline points="${pts}" fill="none" stroke="#8fb0e0" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    ${vals.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="#f5f5f7"/>`).join('')}
+  </svg><div class="small" style="display:flex;justify-content:space-between"><span>Shot 1</span><span>dashed line = average</span><span>Shot ${vals.length}</span></div>`;
+}
+
+function viewSession(id) {
+  const s = getSession(id);
+  if (!s) return notFound();
+  const l = getLoad(s.loadId);
+  const v = s.velocities || [];
+  const st = stats(v);
+  const meta = [['Date', fmtDate(s.date)], ['Firearm', s.firearm], ['Temp', s.temp != null ? trimNum(s.temp, 1) + ' °F' : ''], ['Chronograph', s.chrono], ['Group', s.group != null ? trimNum(s.group, 3) + ' in' : '']].filter(([, x]) => x);
+  return `
+    <div class="bar"><a class="back" href="${l ? '#/load/' + l.id : '#/sessions'}">${I.back}${l ? 'Load' : 'Sessions'}</a><a class="link" href="#/session/${id}/edit">Edit</a></div>
+    ${l ? `<div class="badge num">Load #${pad3(l.num)}</div><div class="hero-t">${esc(l.label || loadTitle(l))}</div><div class="hero-s">${esc(loadSub(l))}</div>` : ''}
+    <div class="card"><h3>Results · ${uLabel()}</h3>
+      <div class="mstats">
+        <div class="mstat"><div class="k">Average</div><div class="v num">${fv(st.avg)}</div></div>
+        <div class="mstat"><div class="k">SD</div><div class="v num">${st.sd != null ? fv(st.sd, 1) : '–'}</div></div>
+        <div class="mstat"><div class="k">ES</div><div class="v num">${st.n > 1 ? fv(st.es) : '–'}</div></div>
+        <div class="mstat"><div class="k">Low</div><div class="v num">${fv(st.min)}</div></div>
+        <div class="mstat"><div class="k">High</div><div class="v num">${fv(st.max)}</div></div>
+        <div class="mstat"><div class="k">Shots</div><div class="v num">${st.n || 0}</div></div>
+      </div>
+    </div>
+    ${v.length > 1 ? `<div class="card"><h3>Shot string</h3>${plot(v, st)}</div>` : ''}
+    ${meta.length ? `<div class="card"><h3>Conditions</h3><div class="spec">${meta.map(([k, x]) => `<div><div class="k">${k}</div><div class="v">${esc(x)}</div></div>`).join('')}</div></div>` : ''}
+    ${v.length ? `<div class="card"><h3>Shots</h3><table class="shot-table num">${v.map((x, i) => `<tr><td>${i + 1}</td><td>${fv(x)}</td><td>${st.n > 1 ? ((x - st.avg) >= 0 ? '+' : '−') + fv(Math.abs(x - st.avg)) : ''}</td></tr>`).join('')}</table></div>` : ''}
+    ${s.notes ? `<div class="card"><h3>Notes</h3><div class="notes">${esc(s.notes)}</div></div>` : ''}
+    <button class="btn danger" id="del">Delete session</button>`;
+}
+function bindSession(id) {
+  $('#del')?.addEventListener('click', async () => {
+    const s = getSession(id);
+    if (!await ask('Delete this chrono session? This can\'t be undone.')) return;
+    await deleteSession(id); toast('Session deleted'); go(s ? `#/load/${s.loadId}` : '#/sessions');
+  });
+}
+
+function viewSettings() {
+  const iOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  return `
+    <div class="top"><h1>Settings</h1></div>
+    <div class="card">
+      <div class="set-row"><div>Velocity unit</div>
+        <div class="seg"><button data-u="fps" class="${unit() === 'fps' ? 'on' : ''}">fps</button><button data-u="mps" class="${unit() === 'mps' ? 'on' : ''}">m/s</button></div></div>
+    </div>
+    <div class="card">
+      <h3>Backup</h3>
+      <div class="set-row"><div>Export all data<div class="small">Saves a .json file you can keep or move to another phone</div></div><button class="link" id="exp">Export</button></div>
+      <div class="set-row"><div>Import backup<div class="small">Replaces the data on this device</div></div><button class="link" id="imp">Import</button></div>
+    </div>
+    ${!standalone ? `<div class="card"><h3>Install</h3><div class="small" style="font-size:15px">${iOS
+      ? 'In Safari, tap the Share button, then “Add to Home Screen”. Load Log will open full-screen and work offline.'
+      : 'Use your browser menu’s “Install app” or “Add to Home screen” option to install Load Log. It works offline once installed.'}</div></div>` : ''}
+    <div class="card">
+      <div class="set-row"><div>Delete all data</div><button class="link red" id="wipe">Delete</button></div>
+    </div>
+    <p class="small" style="text-align:center;margin-top:20px">Load Log · data is stored only on this device.<br>${S.loads.length} loads · ${S.sessions.length} sessions</p>
+    <p class="small" style="text-align:center;color:var(--dim)">Always develop loads from published data and work up carefully.</p>`;
+}
+function bindSettings() {
+  document.querySelectorAll('[data-u]').forEach((b) => b.addEventListener('click', async () => {
+    S.settings.unit = b.dataset.u; await saveSettings(); render();
+  }));
+  $('#exp').addEventListener('click', () => {
+    const data = { app: 'loadlog', version: 1, exported: new Date().toISOString(), settings: S.settings, loads: S.loads, sessions: S.sessions };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `loadlog-backup-${today()}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  });
+  const file = $('#importFile');
+  $('#imp').addEventListener('click', () => { file.value = ''; file.click(); });
+  file.onchange = async () => {
+    const fl = file.files[0]; if (!fl) return;
+    try {
+      const data = JSON.parse(await fl.text());
+      if (data.app !== 'loadlog' || !Array.isArray(data.loads) || !Array.isArray(data.sessions)) throw new Error('bad');
+      if (!await ask(`Import ${data.loads.length} loads and ${data.sessions.length} sessions? This replaces everything currently on this device.`, 'Import', false)) return;
+      await DB.clear('loads'); await DB.clear('sessions');
+      S.loads = []; S.sessions = [];
+      for (const l of data.loads) await saveLoad(l);
+      for (const s of data.sessions) { S.sessions.push(s); await DB.put('sessions', s); }
+      S.settings = { ...S.settings, ...(data.settings || {}), id: 'settings' };
+      S.settings.nextNum = Math.max(S.settings.nextNum || 1, ...S.loads.map((l) => (l.num || 0) + 1));
+      await saveSettings();
+      toast('Backup imported'); render();
+    } catch { toast('That file isn’t a Load Log backup'); }
+  };
+  $('#wipe').addEventListener('click', async () => {
+    if (!await ask('Delete ALL loads and sessions on this device? Export a backup first if you might want them. This can\'t be undone.')) return;
+    await DB.clear('loads'); await DB.clear('sessions');
+    S.loads = []; S.sessions = []; S.settings.nextNum = 1; await saveSettings();
+    toast('All data deleted'); render();
+  });
+}
+
+const notFound = () => `<div class="bar"><a class="back" href="#/">${I.back}Home</a></div><div class="empty"><b>Not found</b>This item may have been deleted.</div>`;
+
+/* ---------- Router ---------- */
+function route() {
+  const p = (cur.replace(/^#\/?/, '') || '').split('/').filter(Boolean);
+  if (!p.length) return { tab: 'home', html: viewHome(), bind: bindHome };
+  if (p[0] === 'loads') return { tab: 'loads', html: viewLoads(), bind: bindLoads };
+  if (p[0] === 'sessions') return { tab: 'sessions', html: viewSessions() };
+  if (p[0] === 'settings') return { tab: 'settings', html: viewSettings(), bind: bindSettings };
+  if (p[0] === 'load' && p[1] === 'new') return { html: viewLoadForm(null, 'new'), bind: () => bindLoadForm(null, 'new') };
+  if (p[0] === 'load' && p[2] === 'edit') return { html: viewLoadForm(p[1], 'edit'), bind: () => bindLoadForm(p[1], 'edit') };
+  if (p[0] === 'load' && p[2] === 'dup') return { html: viewLoadForm(p[1], 'dup'), bind: () => bindLoadForm(p[1], 'dup') };
+  if (p[0] === 'load' && p[2] === 'session') return { html: viewSessionForm(p[1], null), bind: () => bindSessionForm(p[1], null) };
+  if (p[0] === 'load') return { tab: 'loads', html: viewLoad(p[1]), bind: () => bindLoad(p[1]), nav: true };
+  if (p[0] === 'session' && p[2] === 'edit') return { html: viewSessionForm(null, p[1]), bind: () => bindSessionForm(null, p[1]) };
+  if (p[0] === 'session') return { tab: 'sessions', html: viewSession(p[1]), bind: () => bindSession(p[1]), nav: true };
+  return { html: notFound() };
+}
+
+function render() {
+  const r = route();
+  const app = $('#app');
+  const showNav = !!r.tab;
+  app.innerHTML = r.html;
+  app.classList.toggle('no-nav', !showNav);
+  $('#tabs').classList.toggle('hidden', !showNav);
+  document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === r.tab));
+  r.bind && r.bind();
+  window.scrollTo(0, 0);
+}
+
+boot();
+
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>
